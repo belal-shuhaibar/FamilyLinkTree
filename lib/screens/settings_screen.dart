@@ -1,6 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../app_state.dart';
+import '../services/share_service.dart';
+import '../services/pdf_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -80,10 +83,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _sectionHeader('Default Tree View'),
           _radioTile('all', 'Complete Family Tree',
               'Show all members when opening the tree', Icons.account_tree),
-          _radioTile('male', 'Male Lineage',
-              'Show male lineage by default', Icons.male),
-          _radioTile('female', 'Female Lineage',
-              'Show female lineage by default', Icons.female),
+          _radioTile('male', 'Males Only',
+              'Show only males by default', Icons.male),
+          _radioTile('female', 'Females Only',
+              'Show only females by default', Icons.female),
 
           // Active setting indicator
           Container(
@@ -109,12 +112,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           _sectionHeader('Data Management'),
-          _actionTile(Icons.download_outlined, 'Export Family Tree',
+          _actionTile(Icons.upload_outlined, 'Export Family Tree',
               'Save a backup of your family data', AppColors.primary,
-              () => _comingSoon('Export')),
-          _actionTile(Icons.upload_outlined, 'Import Family Tree',
+              _exportTree),
+          _actionTile(Icons.picture_as_pdf_outlined, 'Export as PDF',
+              'Generate a printable family report', AppColors.primary,
+              _exportPdf),
+          _actionTile(Icons.download_outlined, 'Import Family Tree',
               'Restore from a backup file', AppColors.primary,
-              () => _comingSoon('Import')),
+              _importTree),
           _actionTile(Icons.delete_forever_outlined, 'Clear All Data',
               'Remove all family members', AppColors.error,
               () => _confirmClear()),
@@ -131,8 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _viewLabel(String val) {
     switch (val) {
-      case 'male': return 'Male Lineage';
-      case 'female': return 'Female Lineage';
+      case 'male': return 'Males Only';
+      case 'female': return 'Females Only';
       default: return 'Complete Tree';
     }
   }
@@ -242,6 +248,214 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _comingSoon(String f) => ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$f — coming in a future version')));
 
+  /// Shows export options: share via apps or save directly to Downloads.
+  Future<void> _exportTree() async {
+    if (appState.members.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No members to export.'),
+        backgroundColor: AppColors.accent,
+      ));
+      return;
+    }
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Export Family Tree'),
+        content: const Text(
+            'How would you like to export your family tree?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('Save to Device'),
+            onPressed: () => Navigator.pop(ctx, 'save'),
+          ),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.share_outlined),
+            label: const Text('Share'),
+            onPressed: () => Navigator.pop(ctx, 'share'),
+          ),
+        ],
+      ),
+    );
+
+    if (action == null || !mounted) return;
+
+    try {
+      if (action == 'share') {
+        await ShareService.exportAndShare();
+      } else {
+        await ShareService.exportToDownloads();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Saved to Downloads folder'),
+          backgroundColor: AppColors.primary,
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Open',
+            textColor: Colors.white,
+            onPressed: () async {
+              // Open the Downloads folder in the device file manager.
+              await ShareService.openDownloadsFolder();
+            },
+          ),
+        ));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Export failed: $e'),
+        backgroundColor: AppColors.error,
+      ));
+    }
+  }
+
+  Future<void> _exportPdf() async {
+    if (appState.members.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Add some family members first'),
+        backgroundColor: AppColors.accent,
+      ));
+      return;
+    }
+
+    // Step 1: Capture tree images FIRST (before any dialog).
+    // The tree widget is in the background - we need to pop back to it temporarily.
+    // Instead, use a loading dialog while capturing.
+    Map<String, Uint8List?> treeImages = {};
+
+    // Show capturing dialog.
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(children: [
+          CircularProgressIndicator(),
+          SizedBox(width: 16),
+          Expanded(child: Text('Capturing tree views...')),
+        ]),
+      ),
+    );
+
+    try {
+      treeImages = appState.captureAllFilteredTrees != null
+          ? await appState.captureAllFilteredTrees!()
+          : {};
+    } catch (e) {
+      debugPrint('Capture error: $e');
+    }
+
+    if (mounted) Navigator.pop(context); // dismiss loading
+    if (!mounted) return;
+
+    // Step 2: Ask share/save.
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Export as PDF'),
+        content: const Text(
+            'Generate a printable family report as a PDF file.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('Save to Device'),
+            onPressed: () => Navigator.pop(ctx, 'save'),
+          ),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.share_outlined),
+            label: const Text('Share'),
+            onPressed: () => Navigator.pop(ctx, 'share'),
+          ),
+        ],
+      ),
+    );
+
+    if (action == null || !mounted) return;
+
+    try {
+      if (action == 'share') {
+        await PdfService.exportAndShare(treeImages);
+      } else {
+        final path = await PdfService.exportToDownloads(treeImages);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('PDF saved to Downloads folder'),
+          backgroundColor: AppColors.primary,
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Open',
+            textColor: Colors.white,
+            onPressed: () async {
+              await ShareService.openDownloadsFolder();
+            },
+          ),
+        ));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('PDF export failed: $e'),
+        backgroundColor: AppColors.error,
+      ));
+    }
+  }
+  /// a .familylink file directly from their device storage.
+  Future<void> _importTree() async {
+    final mode = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import Family Tree'),
+        content: const Text(
+          'How would you like to import?\n\n'
+          '• Replace — clears your current tree\n'
+          '• Merge — adds to your existing tree',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Merge'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Replace'),
+          ),
+        ],
+      ),
+    );
+
+    if (mode == null || !mounted) return;
+
+    try {
+      final count = await ShareService.importFromPicker(mergeMode: mode);
+      if (!mounted) return;
+      if (count == null) return; // user cancelled picker
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Imported $count members successfully!'),
+        backgroundColor: AppColors.primary,
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text(
+          'Could not import — make sure it is a valid FamilyLink export.',
+        ),
+        backgroundColor: AppColors.error,
+      ));
+    }
+  }
+
   void _confirmClear() {
     showDialog(
       context: context,
@@ -254,8 +468,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              // Actually delete all members from the database.
+              await appState.clearAllMembers();
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                   content: Text('All data cleared'),
                   backgroundColor: AppColors.error));

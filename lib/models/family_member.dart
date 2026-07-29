@@ -1,3 +1,14 @@
+/// FamilyMember is the core data model for every person in the tree.
+///
+/// Relationship fields:
+///   spouseIds   — list of spouse ids (supports multiple marriages)
+///   parentId    — one stored parent; the other inferred via spouse
+///   childrenIds — list of child ids
+///   siblingIds  — explicit sibling links for auto-parent-linking
+///
+/// Media:
+///   photoPath   — local path to the member's profile photo (nullable)
+
 enum Gender { male, female }
 
 class FamilyMember {
@@ -7,9 +18,11 @@ class FamilyMember {
   final Gender gender;
   final String? dateOfBirth;
   final String? notes;
-  final String? spouseId;
+  final List<String> spouseIds;
   final List<String> childrenIds;
   final String? parentId;
+  final List<String> siblingIds;
+  final String? photoPath; // local file path to profile photo
 
   const FamilyMember({
     required this.id,
@@ -18,9 +31,11 @@ class FamilyMember {
     required this.gender,
     this.dateOfBirth,
     this.notes,
-    this.spouseId,
+    this.spouseIds = const [],
     this.childrenIds = const [],
     this.parentId,
+    this.siblingIds = const [],
+    this.photoPath,
   });
 
   String get initials {
@@ -30,107 +45,33 @@ class FamilyMember {
     }
     return name.isNotEmpty ? name[0].toUpperCase() : '?';
   }
-}
 
-// Dummy data for horizontal prototype
-class DummyData {
-  static final List<FamilyMember> members = [
-    FamilyMember(
-      id: '1',
-      name: 'Ibrahim Al-Hassan',
-      nameAr: 'إبراهيم الحسن',
-      gender: Gender.male,
-      dateOfBirth: '1945-03-12',
-      notes: 'Family patriarch',
-      spouseId: '2',
-      childrenIds: ['3', '4', '5'],
-    ),
-    FamilyMember(
-      id: '2',
-      name: 'Fatima Al-Hassan',
-      nameAr: 'فاطمة الحسن',
-      gender: Gender.female,
-      dateOfBirth: '1950-07-20',
-      spouseId: '1',
-      childrenIds: ['3', '4', '5'],
-    ),
-    FamilyMember(
-      id: '3',
-      name: 'Omar Al-Hassan',
-      nameAr: 'عمر الحسن',
-      gender: Gender.male,
-      dateOfBirth: '1972-05-15',
-      parentId: '1',
-      spouseId: '6',
-      childrenIds: ['7', '8'],
-    ),
-    FamilyMember(
-      id: '4',
-      name: 'Layla Al-Hassan',
-      nameAr: 'ليلى الحسن',
-      gender: Gender.female,
-      dateOfBirth: '1975-11-03',
-      parentId: '1',
-    ),
-    FamilyMember(
-      id: '5',
-      name: 'Khalid Al-Hassan',
-      nameAr: 'خالد الحسن',
-      gender: Gender.male,
-      dateOfBirth: '1980-02-28',
-      parentId: '1',
-      spouseId: '9',
-      childrenIds: ['10'],
-    ),
-    FamilyMember(
-      id: '6',
-      name: 'Sara Al-Mansouri',
-      nameAr: 'سارة المنصوري',
-      gender: Gender.female,
-      dateOfBirth: '1974-08-19',
-      spouseId: '3',
-      childrenIds: ['7', '8'],
-    ),
-    FamilyMember(
-      id: '7',
-      name: 'Yusuf Omar',
-      nameAr: 'يوسف عمر',
-      gender: Gender.male,
-      dateOfBirth: '2000-01-10',
-      parentId: '3',
-    ),
-    FamilyMember(
-      id: '8',
-      name: 'Noor Omar',
-      nameAr: 'نور عمر',
-      gender: Gender.female,
-      dateOfBirth: '2003-06-25',
-      parentId: '3',
-    ),
-    FamilyMember(
-      id: '9',
-      name: 'Aisha Al-Zahra',
-      nameAr: 'عائشة الزهراء',
-      gender: Gender.female,
-      dateOfBirth: '1982-09-14',
-      spouseId: '5',
-      childrenIds: ['10'],
-    ),
-    FamilyMember(
-      id: '10',
-      name: 'Hassan Khalid',
-      nameAr: 'حسن خالد',
-      gender: Gender.male,
-      dateOfBirth: '2008-04-07',
-      parentId: '5',
-    ),
-  ];
-
-  static FamilyMember? findById(String id) {
-    try {
-      return members.firstWhere((m) => m.id == id);
-    } catch (_) {
-      return null;
-    }
+  FamilyMember copyWith({
+    String? id,
+    String? name,
+    String? nameAr,
+    Gender? gender,
+    String? dateOfBirth,
+    String? notes,
+    List<String>? spouseIds,
+    List<String>? childrenIds,
+    String? parentId,
+    List<String>? siblingIds,
+    String? photoPath,
+    bool clearPhoto = false, // set true to explicitly clear the photo
+  }) {
+    return FamilyMember(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      nameAr: nameAr ?? this.nameAr,
+      gender: gender ?? this.gender,
+      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
+      notes: notes ?? this.notes,
+      spouseIds: spouseIds ?? this.spouseIds,
+      childrenIds: childrenIds ?? this.childrenIds,
+      parentId: parentId ?? this.parentId,
+      siblingIds: siblingIds ?? this.siblingIds,
+      photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    );
   }
 }

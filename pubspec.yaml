@@ -1,7 +1,7 @@
 name: familylink_tree
 description: FamilyLink Tree - Interactive Family Tree Mobile App
 publish_to: 'none'
-version: 0.1.0
+version: 0.2.0
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -12,6 +12,27 @@ dependencies:
   cupertino_icons: ^1.0.6
   google_fonts: ^6.1.0
 
+  # Database
+  sqflite: ^2.3.2
+  path: ^1.9.0
+  path_provider: ^2.1.2
+
+  # Utilities
+  uuid: ^4.3.3
+
+  # Persist settings across app restarts
+  shared_preferences: ^2.2.2
+
+  # Export: share files via Android share sheet
+  share_plus: ^10.0.0
+
+  # PDF export
+  pdf: ^3.10.7
+  printing: ^5.12.0
+
+  # Photo support: pick from gallery or camera
+  image_picker: ^1.1.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -19,3 +40,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/

@@ -1,7 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/family_member.dart';
 import '../theme/app_theme.dart';
+import '../app_state.dart';
 
+/// Circular avatar showing the member's photo if available,
+/// or their initials on a colored background as fallback.
 class MemberAvatar extends StatelessWidget {
   final FamilyMember member;
   final double radius;
@@ -13,6 +17,20 @@ class MemberAvatar extends StatelessWidget {
     final color = member.gender == Gender.male
         ? AppColors.maleColor
         : AppColors.femaleColor;
+
+    // Show photo if available and file exists on disk.
+    if (member.photoPath != null) {
+      final file = File(member.photoPath!);
+      if (file.existsSync()) {
+        return CircleAvatar(
+          radius: radius,
+          backgroundImage: FileImage(file),
+          backgroundColor: color.withOpacity(0.15),
+        );
+      }
+    }
+
+    // Fallback to initials.
     return CircleAvatar(
       radius: radius,
       backgroundColor: color.withOpacity(0.15),
@@ -44,15 +62,14 @@ class MemberListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       leading: MemberAvatar(member: member),
-      title: Text(member.name, style: Theme.of(context).textTheme.labelLarge),
+      title: Text(appState.displayName(member), style: Theme.of(context).textTheme.labelLarge),
       subtitle: Text(
         member.dateOfBirth != null
             ? 'Born: ${member.dateOfBirth}'
             : 'Date of birth unknown',
         style: Theme.of(context).textTheme.bodyMedium,
       ),
-      trailing: trailing ??
-          Icon(Icons.chevron_right, color: AppColors.textLight),
+      trailing: trailing ?? Icon(Icons.chevron_right, color: AppColors.textLight),
       onTap: onTap,
     );
   }

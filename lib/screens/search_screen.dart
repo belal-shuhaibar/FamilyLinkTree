@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/family_member.dart';
 import '../theme/app_theme.dart';
+import '../app_state.dart';
 import '../widgets/member_widgets.dart';
 import 'member_profile_screen.dart';
 
@@ -18,7 +19,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<FamilyMember> get _results {
     if (_query.isEmpty) return [];
     final q = _query.toLowerCase();
-    return DummyData.members.where((m) {
+    return appState.members.where((m) {
       return m.name.toLowerCase().contains(q) ||
           m.nameAr.contains(q) ||
           (m.notes?.toLowerCase().contains(q) ?? false);
@@ -130,7 +131,7 @@ class _SearchScreenState extends State<SearchScreen> {
               spacing: 8,
               runSpacing: 8,
               alignment: WrapAlignment.center,
-              children: DummyData.members
+              children: appState.members
                   .take(4)
                   .map((m) => GestureDetector(
                         onTap: () {
